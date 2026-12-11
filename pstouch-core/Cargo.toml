@@ -1,0 +1,16 @@
+[package]
+name = "pstouch-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "pstouch_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+rayon = "1.10"
+thiserror = "2.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
