@@ -25,4 +25,20 @@ impl Document {
         self.width = cw;
         self.height = ch;
     }
+
+    pub fn flip_horizontal(&mut self) {
+        let w = self.width as usize;
+        let h = self.height as usize;
+        for layer in &mut self.layers {
+            for y in 0..h {
+                for x in 0..(w / 2) {
+                    let left = (y * w + x) * 4;
+                    let right = (y * w + (w - 1 - x)) * 4;
+                    for c in 0..4 {
+                        layer.pixels.swap(left + c, right + c);
+                    }
+                }
+            }
+        }
+    }
 }

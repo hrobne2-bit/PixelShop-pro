@@ -31,3 +31,29 @@ pub fn box_blur(pixels: &mut [u8], width: u32, height: u32, radius: u32) {
         }
     }
 }
+
+/// 3x3 unsharp/sharpen convolution filter.
+pub fn sharpen(pixels: &mut [u8], width: u32, height: u32, amount: f32) {
+    if width < 3 || height < 3 || amount <= 0.0 {
+        return;
+    }
+    let w = width as usize;
+    let h = height as usize;
+    let src = pixels.to_vec();
+    let k = amount.clamp(0.0, 2.0);
+
+    for y in 1..(h - 1) {
+        for x in 1..(w - 1) {
+            let idx = (y * w + x) * 4;
+            for c in 0..3 {
+                let center = src[idx + c] as f32;
+                let neighbors = src[((y - 1) * w + x) * 4 + c] as f32
+                    + src[((y + 1) * w + x) * 4 + c] as f32
+                    + src[(y * w + x - 1) * 4 + c] as f32
+                    + src[(y * w + x + 1) * 4 + c] as f32;
+                let laplacian = 4.0 * center - neighbors;
+                pixels[idx + c] = (center + k * laplacian).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+}

@@ -65,3 +65,73 @@ impl SmoothDrawFilter {
         filtered
     }
 }
+
+/// Paint a single anti-aliased, hardness-controlled circular dab onto an RGBA8 layer buffer.
+pub fn paint_dab(
+    pixels: &mut [u8],
+    width: u32,
+    height: u32,
+    cx: f32,
+    cy: f32,
+    radius: f32,
+    hardness: f32,
+    color: [u8; 4],
+    mask: Option<&[u8]>,
+) {
+    if radius <= 0.0 || width == 0 || height == 0 {
+        return;
+    }
+    let min_x = (cx - radius).floor().max(0.0) as u32;
+    let max_x = (cx + radius).ceil().min((width - 1) as f32) as u32;
+    let min_y = (cy - radius).floor().max(0.0) as u32;
+    let max_y = (cy + radius).ceil().min((height - 1) as f32) as u32;
+
+    let hard_r = radius * hardness.clamp(0.0, 0.99);
+    let feather = (radius - hard_r).max(1.0);
+    let src_a = color[3] as f32 / 255.0;
+
+    for y in min_y..=max_y {
+        for x in min_x..=max_x {
+            let dx = x as f32 - cx;
+            let dy = y as f32 - cy;
+            let dist = (dx * dx + dy * dy).sqrt();
+            if dist > radius {
+                continue;
+            }
+            let falloff = if dist <= hard_r {
+                1.0
+            } else {
+                1.0 - ((dist - hard_r) / feather).clamp(0.0, 1.0)
+            };
+            let idx = (y as usize) * (width as usize) + (x as usize);
+            let mask_w = mask.map_or(1.0, |m| m[idx] as f32 / 255.0);
+            let a = src_a * falloff * mask_w;
+            if a <= 0.0 {
+                continue;
+            }
+            let off = idx * 4;
+            for c in 0..3 {
+                let dst = pixels[off + c] as f32;
+                let src = color[c] as f32;
+                pixels[off + c] = (src * a + dst * (1.0 - a)).round().clamp(0.0, 255.0) as u8;
+            }
+            let dst_a = pixels[off + 3] as f32 / 255.0;
+            let out_a = a + dst_a * (1.0 - a);
+            pixels[off + 3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paint_dab_draws_center_pixel() {
+        let mut buf = vec![0u8; 16 * 16 * 4];
+        paint_dab(&mut buf, 16, 16, 8.0, 8.0, 4.0, 1.0, [255, 0, 0, 255], None);
+        let center = (8 * 16 + 8) * 4;
+        assert_eq!(buf[center], 255);
+        assert_eq!(buf[center + 3], 255);
+    }
+}
